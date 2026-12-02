@@ -1,0 +1,33 @@
+{% extends 'base/layout.html' %}
+{% load form_helpers %}
+{% load i18n %}
+
+{% block title %}{% trans "Run" %} {{ object }}{% endblock %}
+
+{% block breadcrumbs %}
+  <li class="breadcrumb-item"><a href="{% url 'plugins:netbox_compare:commandtemplate_list' %}">{% trans "Command templates" %}</a></li>
+  <li class="breadcrumb-item"><a href="{{ object.get_absolute_url }}">{{ object }}</a></li>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+  <div class="col col-12 col-md-8 col-lg-6">
+    <form method="post">
+      {% csrf_token %}
+      <div class="card">
+        <h2 class="card-header">{% trans "Run" %} {{ object }}</h2>
+        <div class="card-body">
+          <p><code>{{ object.command }}</code></p>
+          <p class="text-muted small">{% trans "The command is sent to the device as written, with the values filled in. Every run is recorded in the command run log with the command, output, device, user and time." %}</p>
+          {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+          {% render_form form %}
+        </div>
+        <div class="card-footer text-end">
+          <a class="btn btn-outline-secondary" href="{{ object.get_absolute_url }}">{% trans "Cancel" %}</a>
+          <button type="submit" class="btn btn-primary">{% trans "Run" %}</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

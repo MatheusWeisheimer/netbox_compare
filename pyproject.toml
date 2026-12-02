@@ -7,6 +7,7 @@ dependencies = [
     "netbox-compare-vaultwarden",
     "netbox-compare-napalm",
     "netbox-compare-zabbix",
+    "netbox-compare-mcp",
 ]
 
 [dependency-groups]
@@ -21,6 +22,7 @@ members = [
     "packages/credentials-vaultwarden",
     "packages/connection-napalm",
     "packages/notification-zabbix",
+    "packages/mcp",
 ]
 
 [tool.uv.sources]
@@ -28,6 +30,7 @@ netbox-compare-core = { workspace = true }
 netbox-compare-vaultwarden = { workspace = true }
 netbox-compare-napalm = { workspace = true }
 netbox-compare-zabbix = { workspace = true }
+netbox-compare-mcp = { workspace = true }
 
 [tool.ruff]
 line-length = 100
@@ -40,6 +43,7 @@ ignore = ["S101"]
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["S105", "S106"]
+"**/netbox_tests/**" = ["S105", "S106"]
 
 [tool.pytest.ini_options]
 addopts = "-m 'not live' --import-mode=importlib"
@@ -55,12 +59,14 @@ testpaths = [
     "packages/connection-napalm/tests",
     "packages/notification-zabbix/tests",
     "packages/plugin/tests",
+    "packages/mcp/tests",
 ]
 
 [tool.ruff.lint.isort]
 known-first-party = [
     "netbox_compare",
     "netbox_compare_core",
+    "netbox_compare_mcp",
     "netbox_compare_napalm",
     "netbox_compare_vaultwarden",
     "netbox_compare_zabbix",

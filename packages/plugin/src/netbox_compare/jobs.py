@@ -13,13 +13,14 @@ from netbox_compare.choices import (
 )
 from netbox_compare.credentials import resolve_credentials
 from netbox_compare.models import (
+    CommandRun,
     Comparison,
     ComparisonRun,
     ComparisonSchedule,
     NotificationDelivery,
 )
 from netbox_compare.modules import connection_for_platform
-from netbox_compare.runner import run_comparison
+from netbox_compare.runner import build_command_run, run_command, run_comparison
 
 logger = logging.getLogger(__name__)
 
@@ -265,3 +266,31 @@ def sync_schedule(schedule_id):
 
 def next_scheduled_job(schedule):
     return _schedule_jobs(schedule).order_by("scheduled").first()
+
+
+class RunCommandJob(JobRunner):
+    """Background job running one command template run (:class:`CommandRun`)."""
+
+    class Meta:
+        name = "Command run"
+
+    def run(self, command_run_id, *args, **kwargs):
+        run = CommandRun.objects.select_related("template", "device__platform").get(
+            pk=command_run_id
+        )
+        run_command(run, log=self.logger)
+
+
+@transaction.atomic
+def enqueue_command_run(template, device, user, arguments) -> CommandRun:
+    """Record the run (the audit entry exists before anything reaches the device) and queue it.
+
+    Raises ``CommandError`` for invalid arguments and ``CommandRunError`` if the template cannot
+    run on the device.
+    """
+    run = build_command_run(template, device, user, arguments)
+    run.full_clean(exclude=("template", "device", "requested_by", "job"))
+    run.save()
+    run.job = RunCommandJob.enqueue(instance=run, user=user, command_run_id=run.pk)
+    run.save(update_fields=["job"])
+    return run

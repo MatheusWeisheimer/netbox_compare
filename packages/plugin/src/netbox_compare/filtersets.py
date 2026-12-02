@@ -4,8 +4,14 @@ from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 from netbox.filtersets import NetBoxModelFilterSet, PrimaryModelFilterSet
 
-from netbox_compare.choices import ComparisonStatusChoices, RecurrenceChoices
+from netbox_compare.choices import (
+    CommandRunStatusChoices,
+    ComparisonStatusChoices,
+    RecurrenceChoices,
+)
 from netbox_compare.models import (
+    CommandRun,
+    CommandTemplate,
     Comparison,
     ComparisonPolicy,
     ComparisonRun,
@@ -78,3 +84,40 @@ class ComparisonFilterSet(NetBoxModelFilterSet):
         if not value.strip():
             return queryset
         return queryset.filter(Q(device__name__icontains=value) | Q(error__icontains=value))
+
+
+class CommandTemplateFilterSet(PrimaryModelFilterSet):
+    class Meta:
+        model = CommandTemplate
+        fields = ("id", "name", "description", "command", "mcp_enabled")
+
+    def search(self, queryset, name, value):
+        if not value.strip():
+            return queryset
+        return queryset.filter(
+            Q(name__icontains=value) | Q(description__icontains=value) | Q(command__icontains=value)
+        )
+
+
+class CommandRunFilterSet(NetBoxModelFilterSet):
+    template_id = django_filters.ModelMultipleChoiceFilter(
+        queryset=CommandTemplate.objects.all(), label=_("Command (ID)")
+    )
+    device_id = django_filters.ModelMultipleChoiceFilter(
+        queryset=Device.objects.all(), label=_("Device (ID)")
+    )
+    status = django_filters.MultipleChoiceFilter(choices=CommandRunStatusChoices)
+
+    class Meta:
+        model = CommandRun
+        fields = ("id", "status", "template_name", "device_name", "requested_by_name")
+
+    def search(self, queryset, name, value):
+        if not value.strip():
+            return queryset
+        return queryset.filter(
+            Q(template_name__icontains=value)
+            | Q(device_name__icontains=value)
+            | Q(rendered_command__icontains=value)
+            | Q(requested_by_name__icontains=value)
+        )

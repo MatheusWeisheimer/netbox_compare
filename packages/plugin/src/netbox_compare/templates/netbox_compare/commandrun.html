@@ -1,0 +1,57 @@
+{% extends 'generic/object.html' %}
+{% load helpers %}
+{% load i18n %}
+
+{% block head %}
+  {{ block.super }}
+  {% if not object.is_final %}<meta http-equiv="refresh" content="3">{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="row mb-3">
+  <div class="col col-12 col-md-5">
+    <div class="card">
+      <h2 class="card-header">{% trans "Command run" %}</h2>
+      <table class="table table-hover attr-table">
+        <tr>
+          <th scope="row">{% trans "Command" %}</th>
+          <td>{% if object.template %}{{ object.template|linkify }}{% else %}{{ object.template_name }} <span class="text-muted">({% trans "deleted" %})</span>{% endif %}</td>
+        </tr>
+        <tr>
+          <th scope="row">{% trans "Device" %}</th>
+          <td>{% if object.device %}{{ object.device|linkify }}{% else %}{{ object.device_name }} <span class="text-muted">({% trans "deleted" %})</span>{% endif %}</td>
+        </tr>
+        <tr>
+          <th scope="row">{% trans "Status" %}</th>
+          <td>
+            {% badge object.get_status_display object.get_status_color %}
+            {% if not object.is_final %}<span class="text-muted small ms-2"><span class="spinner-border spinner-border-sm"></span> {% trans "refreshing" %}</span>{% endif %}
+          </td>
+        </tr>
+        {% if object.error %}
+          <tr><th scope="row">{% trans "Error" %}</th><td class="text-danger">{{ object.error }}</td></tr>
+        {% endif %}
+        <tr><th scope="row">{% trans "Requested by" %}</th><td>{{ object.requested_by_name|placeholder }}</td></tr>
+        <tr><th scope="row">{% trans "Requested" %}</th><td>{{ object.created|isodatetime }}</td></tr>
+        <tr><th scope="row">{% trans "Started" %}</th><td>{{ object.started|isodatetime|placeholder }}</td></tr>
+        <tr><th scope="row">{% trans "Completed" %}</th><td>{{ object.completed|isodatetime|placeholder }}</td></tr>
+        <tr><th scope="row">{% trans "Platform" %}</th><td>{{ object.platform|placeholder }}</td></tr>
+        <tr><th scope="row">{% trans "Connection module" %}</th><td>{{ object.connection_module|placeholder }}</td></tr>
+        <tr><th scope="row">{% trans "Job" %}</th><td>{% if object.job %}<a href="{{ object.job.get_absolute_url }}">{{ object.job }}</a>{% else %}{{ ''|placeholder }}{% endif %}</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="col col-12 col-md-7">
+    <div class="card">
+      <h2 class="card-header">{% trans "Sent" %}</h2>
+      <div class="card-body"><pre class="mb-0">{{ object.rendered_command }}</pre></div>
+    </div>
+    <div class="card">
+      <h2 class="card-header">{% trans "Output" %}</h2>
+      <div class="card-body">
+        {% if object.output %}<pre class="mb-0">{{ object.output }}</pre>{% else %}<span class="text-muted">{% if object.is_final %}{% trans "No output." %}{% else %}{% trans "Waiting for the device." %}{% endif %}</span>{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

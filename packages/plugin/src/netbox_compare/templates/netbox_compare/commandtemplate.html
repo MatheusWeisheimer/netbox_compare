@@ -1,0 +1,63 @@
+{% extends 'generic/object.html' %}
+{% load helpers %}
+{% load plugins %}
+{% load i18n %}
+
+{% block content %}
+<div class="row mb-3">
+  <div class="col col-12 col-md-6">
+    <div class="card">
+      <h2 class="card-header">{% trans "Command template" %}</h2>
+      <table class="table table-hover attr-table">
+        <tr><th scope="row">{% trans "Name" %}</th><td>{{ object.name }}</td></tr>
+        <tr><th scope="row">{% trans "Description" %}</th><td>{{ object.description|placeholder }}</td></tr>
+        <tr><th scope="row">{% trans "Command" %}</th><td><code>{{ object.command }}</code></td></tr>
+        <tr>
+          <th scope="row">{% trans "Platforms" %}</th>
+          <td>{% for platform in object.platforms.all %}{{ platform|linkify }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="text-muted">{% trans "any" %}</span>{% endfor %}</td>
+        </tr>
+        <tr><th scope="row">{% trans "Available to MCP" %}</th><td>{% checkmark object.mcp_enabled %}</td></tr>
+        <tr>
+          <th scope="row">{% trans "Runs" %}</th>
+          <td><a href="{% url 'plugins:netbox_compare:commandrun_list' %}?template_id={{ object.pk }}">{{ run_count }}</a></td>
+        </tr>
+        <tr><th scope="row">{% trans "Owner" %}</th><td>{{ object.owner|linkify|placeholder }}</td></tr>
+      </table>
+    </div>
+    {% include 'inc/panels/tags.html' %}
+    {% include 'inc/panels/comments.html' %}
+    {% plugin_left_page object %}
+  </div>
+  <div class="col col-12 col-md-6">
+    <div class="card">
+      <h2 class="card-header">{% trans "Parameters" %}</h2>
+      {% if object.parameters %}
+        <table class="table table-hover align-middle mb-0">
+          <thead><tr><th>{% trans "Name" %}</th><th>{% trans "Accepts" %}</th><th>{% trans "Default" %}</th></tr></thead>
+          {% for param in object.parameters %}
+            <tr>
+              <td><code>{{ param.name }}</code>{% if param.description %}<div class="text-muted small">{{ param.description }}</div>{% endif %}</td>
+              <td>{% if param.choices %}{{ param.choices|join:", " }}{% elif param.pattern %}<code>{{ param.pattern }}</code>{% else %}<span class="text-muted">{% trans "letters, digits and _ . : / @ -" %}</span>{% endif %}</td>
+              <td>{{ param.default|placeholder }}</td>
+            </tr>
+          {% endfor %}
+        </table>
+      {% else %}
+        <div class="card-body text-muted">{% trans "No parameters." %}</div>
+      {% endif %}
+    </div>
+    {% if can_run %}
+      <div class="card">
+        <div class="card-body">
+          <a class="btn btn-primary" href="{% url 'plugins:netbox_compare:commandtemplate_run' pk=object.pk %}">
+            <i class="mdi mdi-play"></i> {% trans "Run on a device" %}
+          </a>
+          <span class="text-muted small ms-2">{% trans "Every run is recorded in the command run log." %}</span>
+        </div>
+      </div>
+    {% endif %}
+    {% plugin_right_page object %}
+  </div>
+</div>
+<div class="row mb-3"><div class="col col-12">{% plugin_full_width_page object %}</div></div>
+{% endblock %}

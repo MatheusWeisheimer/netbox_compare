@@ -12,8 +12,10 @@ Implemented:
 - Resolution: on the report the administrator picks, per divergence, documentation / device / no fix. Apply writes documentation fixes to NetBox (`documentation_fix.py`); for device fixes it only reports whether a connection module declares write support (`device_fix.py`). Outcomes are in the comparison's "Resolution" tab.
 - Scheduled jobs (`ComparisonSchedule`: devices plus device tags, policy, first run, repeats none/daily/weekly/monthly in NetBox's time zone). The queue holds one one-off `ScheduledComparisonJob` per schedule at its next run; each run queues the next (`jobs.sync_schedule`). Each run creates a scheduled job result (`ComparisonRun`), which queues one per-device comparison for each selected device it can compare and lists the others as skipped (no connection module, no credentials). The result page is the report, organized by device. "Run now" starts a run right away.
 - Notifications: a schedule links configured notification modules (`ComparisonSchedule.notifications`). A run is finalized once all its comparisons are final (the last `CompareDeviceJob` calls `jobs.finalize_run`), or 60 minutes after it starts (`jobs.NOTIFICATION_DEADLINE`; `FinalizeRunJob`, which marks unfinished comparisons failed). Finalizing queues `NotifyRunJob`, which sends a `RunReport` to each module and records a `NotificationDelivery` per module, shown on the run page (with "Resend"). The Zabbix module is tested end to end against Zabbix 7.0.
+- Command templates (the spec's "open commands"): `CommandTemplate` (command text with `{param}` placeholders, declared parameters, optional platforms, `mcp_enabled`), validated and rendered in `commands.py` (values must match choices/pattern; default allows only letters, digits and `_ . : / @ -`). Running one (UI form, or `POST /api/plugins/compare/command-runs/queue/`) first writes a `CommandRun` (the audit record: rendered command, device, user, output; no edit/delete in UI or API), then queues `RunCommandJob`, which sends the stored text through the connection module's `execute`. Modules do not declare their own tools yet (planned).
+- MCP adapter (`packages/mcp`): stdio server over the plugin's REST API. Exposes comparison/run/policy queries, `request_comparison` (`POST /api/plugins/compare/comparisons/queue/`, needs `add_comparison`) and command templates with `mcp_enabled`. The token's `view commandtemplate` permission is constrained to `{"mcp_enabled": true}`, so the API itself refuses other commands. No code for fixes or for creating/editing commands.
 
-Not implemented yet: device writes (no write method in the connection contract), open commands, the modules page, the MCP adapter.
+Not implemented yet: device writes (no write method in the connection contract), connection-module-declared tools, the modules page.
 
 Statements marked **(spec)** come from the project's design text (section 5, "Definições do projeto", in Portuguese) and are requirements.
 
@@ -25,6 +27,7 @@ uv workspace monorepo; each package is separately installable (hatchling, `src/`
 - `packages/credentials-vaultwarden` → `netbox_compare_vaultwarden`: credentials module. Matches the Login item named after the device; the host is the device's primary IP. Decrypted secrets stay in process memory only.
 - `packages/connection-napalm` → `netbox_compare_napalm`: connection module. Maps NetBox platform slugs to NAPALM drivers; `fixups.py` corrects per-driver output (e.g. huawei_vrp administrative state).
 - `packages/notification-zabbix` → `netbox_compare_zabbix`: notification module. Pushes per-device values (highest severity, divergence count, status, report text) to trapper items on the Zabbix host named after the device, via `history.push` (API) or the trapper protocol. The items and triggers are in `contrib/zabbix_template.yaml`.
+- `packages/mcp` → `netbox_compare_mcp`: the MCP adapter. Depends only on `mcp` (2.x) and `requests`, not on the core or NetBox. Config: `NBC_MCP_NETBOX_URL`, `NBC_MCP_NETBOX_TOKEN`, `NBC_MCP_VERIFY`.
 - `packages/plugin` → `netbox_compare`: the NetBox plugin. **Not** a workspace member, because it needs NetBox and is only installed into NetBox's venv.
 
 Commands:
@@ -32,6 +35,7 @@ Commands:
 - `uv run pytest`: unit tests, including the plugin's Django-free modules (`diff.py`; `packages/plugin/tests/conftest.py` stubs NetBox)
 - `set -a; . ./.env; set +a; uv run pytest -m live`: tests against the local Vaultwarden and Zabbix
 - `uv run ruff check . && uv run ruff format --check .`
+- NetBox integration tests (`packages/plugin/netbox_tests`, throwaway `test_*` DB; the venv's installed copy of the plugin can be stale, so put the repo sources first on `PYTHONPATH`; see the module docstring)
 - `sudo scripts/install-netbox-dev.sh`: editable-install all packages into `/opt/netbox/venv`, run the plugin's migrations, and rewrite `PLUGINS_CONFIG` from `contrib/netbox_configuration_snippet.py`. Secrets come from the git-ignored `.env` (see `.env.example`).
 - Local dev environment (outside the repo): NetBox 4.5 at `/opt/netbox` on :8000 (runserver + rqworker, run by the user; restart both after changing entry points or job code), Vaultwarden at `https://localhost:8443` (CA: `~/caddy-root.crt`), Zabbix 7.0 in Docker (UI/API `http://localhost:8081`, trapper `127.0.0.1:10051`; test host `nbc-test-router`). Commands that need `sudo` must be run by the user.
 

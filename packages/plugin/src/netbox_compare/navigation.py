@@ -38,4 +38,22 @@ menu_items = (
             ),
         ),
     ),
+    PluginMenuItem(
+        link="plugins:netbox_compare:commandtemplate_list",
+        link_text=_("Command templates"),
+        permissions=["netbox_compare.view_commandtemplate"],
+        buttons=(
+            PluginMenuButton(
+                link="plugins:netbox_compare:commandtemplate_add",
+                title=_("Add"),
+                icon_class="mdi mdi-plus-thick",
+                permissions=["netbox_compare.add_commandtemplate"],
+            ),
+        ),
+    ),
+    PluginMenuItem(
+        link="plugins:netbox_compare:commandrun_list",
+        link_text=_("Command runs"),
+        permissions=["netbox_compare.view_commandrun"],
+    ),
 )

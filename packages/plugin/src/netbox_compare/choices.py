@@ -127,3 +127,19 @@ class DeliveryStatusChoices(ChoiceSet):
         (SENT, _("Sent"), "green"),
         (FAILED, _("Failed"), "red"),
     )
+
+
+class CommandRunStatusChoices(ChoiceSet):
+    PENDING = "pending"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+
+    CHOICES = (
+        (PENDING, _("Pending"), "cyan"),
+        (RUNNING, _("Running"), "blue"),
+        (COMPLETED, _("Completed"), "green"),
+        (FAILED, _("Failed"), "red"),
+    )
+
+    FINAL = (COMPLETED, FAILED)

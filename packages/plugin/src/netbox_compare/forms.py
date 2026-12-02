@@ -1,4 +1,4 @@
-from dcim.models import Device
+from dcim.models import Device, Platform
 from django import forms
 from django.utils.translation import gettext_lazy as _
 from extras.models import Tag
@@ -14,12 +14,16 @@ from utilities.forms.rendering import FieldSet, InlineFields
 from utilities.forms.widgets import DateTimePicker
 
 from netbox_compare.choices import (
+    CommandRunStatusChoices,
     ComparisonStatusChoices,
     ObjectTypeChoices,
     RecurrenceChoices,
     SeverityChoices,
 )
+from netbox_compare.commands import MAX_VALUE_LENGTH
 from netbox_compare.models import (
+    CommandRun,
+    CommandTemplate,
     Comparison,
     ComparisonPolicy,
     ComparisonRun,
@@ -250,3 +254,107 @@ class ComparisonFilterForm(NetBoxModelFilterSetForm):
         choices=ComparisonStatusChoices, required=False, label=_("Status")
     )
     tag = TagFilterField(model)
+
+
+class CommandTemplateForm(PrimaryModelForm):
+    comments = CommentField()
+    platforms = DynamicModelMultipleChoiceField(
+        queryset=Platform.objects.all(),
+        required=False,
+        help_text=_("Only devices of these platforms can run it. Empty: any platform."),
+    )
+
+    class Meta:
+        model = CommandTemplate
+        fields = (
+            "name",
+            "description",
+            "command",
+            "parameters",
+            "platforms",
+            "mcp_enabled",
+            "owner",
+            "tags",
+            "comments",
+        )
+        help_texts = {
+            "parameters": _(
+                'JSON list, one entry per {placeholder}: {"name": "interface", '
+                '"description": "...", "pattern": "regex", "choices": ["a", "b"], '
+                '"default": "..."}. Only "name" is required. Without "choices" or "pattern", a '
+                "value may only have letters, digits and _ . : / @ -"
+            ),
+        }
+
+    fieldsets = (
+        FieldSet("name", "description", "command", "parameters", "platforms", "tags"),
+        FieldSet("mcp_enabled", name=_("Agent access")),
+    )
+
+
+class CommandTemplateFilterForm(PrimaryModelFilterSetForm):
+    model = CommandTemplate
+    fieldsets = (
+        FieldSet("q", "filter_id", "tag"),
+        FieldSet("mcp_enabled"),
+        FieldSet("owner_group_id", "owner_id", name=_("Ownership")),
+    )
+    mcp_enabled = forms.NullBooleanField(
+        required=False,
+        label=_("Available to MCP"),
+        widget=forms.Select(choices=BOOLEAN_WITH_BLANK_CHOICES),
+    )
+    tag = TagFilterField(model)
+
+
+class CommandRunFilterForm(NetBoxModelFilterSetForm):
+    model = CommandRun
+    fieldsets = (
+        FieldSet("q", "filter_id", "tag"),
+        FieldSet("template_id", "device_id", "status"),
+    )
+    template_id = DynamicModelMultipleChoiceField(
+        queryset=CommandTemplate.objects.all(), required=False, label=_("Command")
+    )
+    device_id = DynamicModelMultipleChoiceField(
+        queryset=Device.objects.all(), required=False, label=_("Device")
+    )
+    status = forms.MultipleChoiceField(
+        choices=CommandRunStatusChoices, required=False, label=_("Status")
+    )
+    tag = TagFilterField(model)
+
+
+class RunCommandForm(forms.Form):
+    """Pick a device and fill in a command template's parameters."""
+
+    device = DynamicModelChoiceField(queryset=Device.objects.all(), label=_("Device"))
+
+    def __init__(self, *args, template, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.template = template
+        self.fields["device"].queryset = Device.objects.restrict(user, "view")
+        for param in template.parameters:
+            choices = param.get("choices")
+            kwargs = {
+                "label": param["name"],
+                "required": "default" not in param,
+                "help_text": param.get("description", ""),
+                "initial": param.get("default"),
+            }
+            if choices:
+                self.fields["arg__" + param["name"]] = forms.ChoiceField(
+                    choices=[(c, c) for c in choices], **kwargs
+                )
+            else:
+                self.fields["arg__" + param["name"]] = forms.CharField(
+                    max_length=MAX_VALUE_LENGTH, **kwargs
+                )
+
+    def arguments(self) -> dict[str, str]:
+        """Values the user filled in; parameters left blank use their default."""
+        return {
+            p["name"]: self.cleaned_data["arg__" + p["name"]]
+            for p in self.template.parameters
+            if self.cleaned_data.get("arg__" + p["name"])
+        }

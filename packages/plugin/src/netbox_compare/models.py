@@ -10,6 +10,7 @@ from netbox.models import NetBoxModel, PrimaryModel
 from netbox.models.features import JobsMixin
 
 from netbox_compare.choices import (
+    CommandRunStatusChoices,
     ComparisonStatusChoices,
     DeliveryStatusChoices,
     DivergenceKindChoices,
@@ -19,6 +20,7 @@ from netbox_compare.choices import (
     ResolutionStatusChoices,
     SeverityChoices,
 )
+from netbox_compare.commands import CommandError, validate_template
 from netbox_compare.policy import considered, validate_policy_fields
 from netbox_compare.schedule import next_run_at
 from netbox_compare_core import FIELDS
@@ -460,3 +462,114 @@ def with_run_counts(queryset):
         ),
         divergence_total=Coalesce(models.Sum("comparisons__divergence_count"), 0),
     )
+
+
+class CommandTemplate(PrimaryModel):
+    """A command template an administrator declared, run on a device through its connection
+    module's open-command execution. The plugin cannot know whether a command is harmless;
+    every run is recorded in a :class:`CommandRun`, which is the safeguard.
+    """
+
+    name = models.CharField(max_length=100, unique=True)
+    command = models.CharField(
+        max_length=1000,
+        help_text=_(
+            "One line. Mark the parts filled in at run time as {name}, "
+            "e.g. display interface {interface}."
+        ),
+    )
+    # [{"name", "description", "pattern", "choices", "default"}]; see netbox_compare.commands.
+    parameters = models.JSONField(default=list, blank=True)
+    platforms = models.ManyToManyField(
+        to="dcim.Platform",
+        blank=True,
+        related_name="+",
+        help_text=_("Only devices of these platforms can run it. Empty: any platform."),
+    )
+    mcp_enabled = models.BooleanField(
+        default=False,
+        verbose_name=_("available to MCP"),
+        help_text=_(
+            "Agents using the MCP adapter can run this command. Their API token's permissions "
+            "must also allow it (see the MCP package README)."
+        ),
+    )
+
+    class Meta:
+        ordering = ("name",)
+        verbose_name = _("command template")
+        verbose_name_plural = _("command templates")
+
+    def __str__(self):
+        return self.name
+
+    def get_absolute_url(self):
+        return reverse("plugins:netbox_compare:commandtemplate", args=[self.pk])
+
+    def clean(self):
+        super().clean()
+        try:
+            self.parameters = validate_template(self.command, self.parameters)
+        except CommandError as exc:
+            raise ValidationError(str(exc)) from exc
+
+
+class CommandRun(JobsMixin, NetBoxModel):
+    """The audit record of one command run: what was sent, to which device, by whom, when,
+    and what came back. It is created before anything touches the device and has no delete
+    action in the UI or API: it must never be optional or skippable.
+
+    The command, device and user are copied as text so the record stays complete if they are
+    later renamed or deleted.
+    """
+
+    template = models.ForeignKey(
+        to=CommandTemplate, on_delete=models.SET_NULL, null=True, blank=True, related_name="runs"
+    )
+    template_name = models.CharField(max_length=100)
+    device = models.ForeignKey(
+        to="dcim.Device", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    device_name = models.CharField(max_length=200)
+    arguments = models.JSONField(default=dict, blank=True)
+    rendered_command = models.TextField(help_text=_("The exact text sent to the device."))
+    status = models.CharField(
+        max_length=20,
+        choices=CommandRunStatusChoices,
+        default=CommandRunStatusChoices.PENDING,
+    )
+    job = models.ForeignKey(
+        to="core.Job", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    requested_by = models.ForeignKey(
+        to=settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    requested_by_name = models.CharField(max_length=150, blank=True)
+    started = models.DateTimeField(null=True, blank=True)
+    completed = models.DateTimeField(null=True, blank=True)
+    platform = models.CharField(max_length=100, blank=True)
+    connection_module = models.CharField(max_length=100, blank=True)
+    output = models.TextField(blank=True)
+    error = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ("-created", "-pk")
+        verbose_name = _("command run")
+        verbose_name_plural = _("command runs")
+
+    def __str__(self):
+        return f"{self.template_name} on {self.device_name} #{self.pk}"
+
+    def get_absolute_url(self):
+        return reverse("plugins:netbox_compare:commandrun", args=[self.pk])
+
+    def get_status_color(self):
+        return CommandRunStatusChoices.colors.get(self.status)
+
+    @property
+    def is_final(self):
+        return self.status in CommandRunStatusChoices.FINAL

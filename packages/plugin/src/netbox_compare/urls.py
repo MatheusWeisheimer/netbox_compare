@@ -51,5 +51,26 @@ urlpatterns = [
         views.ComparisonResolveView.as_view(),
         name="comparison_resolve",
     ),
+    path(
+        "commands/",
+        include(get_model_urls("netbox_compare", "commandtemplate", detail=False)),
+    ),
+    path(
+        "commands/<int:pk>/",
+        include(get_model_urls("netbox_compare", "commandtemplate")),
+    ),
+    path(
+        "commands/<int:pk>/run/",
+        views.CommandTemplateRunView.as_view(),
+        name="commandtemplate_run",
+    ),
+    path(
+        "command-runs/",
+        include(get_model_urls("netbox_compare", "commandrun", detail=False)),
+    ),
+    path(
+        "command-runs/<int:pk>/",
+        include(get_model_urls("netbox_compare", "commandrun")),
+    ),
     path("devices/<int:pk>/compare/", views.DeviceCompareView.as_view(), name="device_compare"),
 ]

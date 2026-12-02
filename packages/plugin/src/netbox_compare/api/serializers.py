@@ -1,12 +1,15 @@
-from dcim.api.serializers import DeviceSerializer
-from dcim.models import Device
+from dcim.api.serializers import DeviceSerializer, PlatformSerializer
+from dcim.models import Device, Platform
 from extras.api.serializers import TagSerializer
 from extras.models import Tag
 from netbox.api.fields import SerializedPKRelatedField
 from netbox.api.serializers import NetBoxModelSerializer, PrimaryModelSerializer
 from rest_framework import serializers
 
+from netbox_compare.commands import CommandError, validate_template
 from netbox_compare.models import (
+    CommandRun,
+    CommandTemplate,
     Comparison,
     ComparisonPolicy,
     ComparisonRun,
@@ -222,3 +225,100 @@ class ComparisonRunSerializer(NetBoxModelSerializer):
         )
         read_only_fields = fields
         brief_fields = ("id", "url", "display", "name", "status")
+
+
+class CommandTemplateSerializer(PrimaryModelSerializer):
+    url = serializers.HyperlinkedIdentityField(
+        view_name="plugins-api:netbox_compare-api:commandtemplate-detail"
+    )
+    parameters = serializers.JSONField(
+        required=False,
+        help_text='[{"name", "description", "pattern", "choices", "default"}], one per '
+        "{placeholder} of the template.",
+    )
+    platforms = SerializedPKRelatedField(
+        queryset=Platform.objects.all(),
+        serializer=PlatformSerializer,
+        nested=True,
+        required=False,
+        many=True,
+    )
+    run_count = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = CommandTemplate
+        fields = (
+            "id",
+            "url",
+            "display",
+            "name",
+            "description",
+            "command",
+            "parameters",
+            "platforms",
+            "mcp_enabled",
+            "run_count",
+            "owner",
+            "comments",
+            "tags",
+            "custom_fields",
+            "created",
+            "last_updated",
+        )
+        brief_fields = ("id", "url", "display", "name", "description", "command", "mcp_enabled")
+
+    def validate(self, data):
+        data = super().validate(data)
+        instance = self.instance
+        command = data.get("command", instance.command if instance else "")
+        parameters = data.get("parameters", instance.parameters if instance else [])
+        try:
+            data["parameters"] = validate_template(command, parameters)
+        except CommandError as exc:
+            raise serializers.ValidationError(str(exc)) from exc
+        return data
+
+
+class CommandRunSerializer(NetBoxModelSerializer):
+    url = serializers.HyperlinkedIdentityField(
+        view_name="plugins-api:netbox_compare-api:commandrun-detail"
+    )
+    template = CommandTemplateSerializer(nested=True, read_only=True)
+    device = DeviceSerializer(nested=True, read_only=True)
+
+    class Meta:
+        model = CommandRun
+        fields = (
+            "id",
+            "url",
+            "display",
+            "template",
+            "template_name",
+            "device",
+            "device_name",
+            "arguments",
+            "rendered_command",
+            "status",
+            "job",
+            "requested_by",
+            "requested_by_name",
+            "started",
+            "completed",
+            "platform",
+            "connection_module",
+            "output",
+            "error",
+            "tags",
+            "custom_fields",
+            "created",
+            "last_updated",
+        )
+        read_only_fields = fields
+        brief_fields = (
+            "id",
+            "url",
+            "display",
+            "template_name",
+            "device_name",
+            "status",
+        )

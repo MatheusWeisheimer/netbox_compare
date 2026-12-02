@@ -1,0 +1,21 @@
+[project]
+name = "netbox-compare-mcp"
+version = "0.1.0"
+description = "MCP adapter for netbox-compare: exposes the plugin's REST API to agents"
+readme = "README.md"
+requires-python = ">=3.12"
+# No netbox_compare_core and no Django: the adapter only talks to the plugin's REST API.
+dependencies = [
+    "mcp>=2",
+    "requests>=2.31",
+]
+
+[project.scripts]
+netbox-compare-mcp = "netbox_compare_mcp.server:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/netbox_compare_mcp"]

@@ -5,7 +5,7 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 from netbox.object_actions import (
@@ -28,7 +28,10 @@ from netbox_compare.choices import (
     SeverityChoices,
     SkipReasonChoices,
 )
+from netbox_compare.commands import CommandError
 from netbox_compare.models import (
+    CommandRun,
+    CommandTemplate,
     Comparison,
     ComparisonPolicy,
     ComparisonRun,
@@ -38,6 +41,7 @@ from netbox_compare.models import (
 )
 from netbox_compare.modules import connection_for_platform
 from netbox_compare.policy import default_policy
+from netbox_compare.runner import CommandRunError
 from netbox_compare_core import FIELDS
 
 REASON_LABELS = {
@@ -554,3 +558,114 @@ class DeviceCompareView(LoginRequiredMixin, View):
             ),
         )
         return redirect(comparison.get_absolute_url())
+
+
+#
+# Command templates
+#
+
+
+@register_model_view(CommandTemplate, "list", path="", detail=False)
+class CommandTemplateListView(generic.ObjectListView):
+    queryset = CommandTemplate.objects.annotate(run_count=Count("runs")).prefetch_related(
+        "platforms"
+    )
+    table = tables.CommandTemplateTable
+    filterset = filtersets.CommandTemplateFilterSet
+    filterset_form = forms.CommandTemplateFilterForm
+    actions = (AddObject, BulkExport, BulkDelete)
+
+
+@register_model_view(CommandTemplate)
+class CommandTemplateView(generic.ObjectView):
+    queryset = CommandTemplate.objects.prefetch_related("platforms")
+    actions = (CloneObject, EditObject, DeleteObject)
+
+    def get_extra_context(self, request, instance):
+        return {
+            "run_count": instance.runs.count(),
+            "can_run": request.user.has_perm("netbox_compare.add_commandrun"),
+        }
+
+
+@register_model_view(CommandTemplate, "add", detail=False)
+@register_model_view(CommandTemplate, "edit")
+class CommandTemplateEditView(generic.ObjectEditView):
+    queryset = CommandTemplate.objects.all()
+    form = forms.CommandTemplateForm
+
+
+@register_model_view(CommandTemplate, "delete")
+class CommandTemplateDeleteView(generic.ObjectDeleteView):
+    queryset = CommandTemplate.objects.all()
+
+
+@register_model_view(CommandTemplate, "bulk_delete", path="delete", detail=False)
+class CommandTemplateBulkDeleteView(generic.BulkDeleteView):
+    queryset = CommandTemplate.objects.annotate(run_count=Count("runs"))
+    filterset = filtersets.CommandTemplateFilterSet
+    table = tables.CommandTemplateTable
+
+
+class CommandTemplateRunView(LoginRequiredMixin, View):
+    """Fill in a command template's parameters, pick a device and queue the run."""
+
+    template_name = "netbox_compare/commandtemplate_run.html"
+
+    def _template(self, request, pk):
+        return get_object_or_404(
+            CommandTemplate.objects.restrict(request.user, "view").prefetch_related("platforms"),
+            pk=pk,
+        )
+
+    def get(self, request, pk):
+        if not request.user.has_perm("netbox_compare.add_commandrun"):
+            raise PermissionDenied
+        template = self._template(request, pk)
+        initial = {"device": request.GET.get("device")} if request.GET.get("device") else None
+        form = forms.RunCommandForm(template=template, user=request.user, initial=initial)
+        return render(request, self.template_name, {"object": template, "form": form})
+
+    def post(self, request, pk):
+        if not request.user.has_perm("netbox_compare.add_commandrun"):
+            raise PermissionDenied
+        template = self._template(request, pk)
+        form = forms.RunCommandForm(request.POST, template=template, user=request.user)
+        if form.is_valid():
+            from netbox_compare.jobs import enqueue_command_run
+
+            try:
+                run = enqueue_command_run(
+                    template, form.cleaned_data["device"], request.user, form.arguments()
+                )
+            except (CommandError, CommandRunError) as exc:
+                form.add_error(None, str(exc))
+            else:
+                messages.info(
+                    request,
+                    _("{template} on {device} queued.").format(
+                        template=template, device=form.cleaned_data["device"]
+                    ),
+                )
+                return redirect(run.get_absolute_url())
+        return render(request, self.template_name, {"object": template, "form": form})
+
+
+#
+# Command runs (the audit log: no edit or delete)
+#
+
+
+@register_model_view(CommandRun, "list", path="", detail=False)
+class CommandRunListView(generic.ObjectListView):
+    queryset = CommandRun.objects.select_related("template", "device")
+    table = tables.CommandRunTable
+    filterset = filtersets.CommandRunFilterSet
+    filterset_form = forms.CommandRunFilterForm
+    actions = (BulkExport,)
+
+
+@register_model_view(CommandRun)
+class CommandRunView(generic.ObjectView):
+    queryset = CommandRun.objects.select_related("template", "device", "requested_by", "job")
+    actions = ()
