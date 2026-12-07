@@ -37,7 +37,6 @@ Commands:
 - `set -a; . ./.env; set +a; uv run pytest -m live`: tests against the local Vaultwarden and Zabbix
 - `uv run ruff check . && uv run ruff format --check .`
 - NetBox integration tests (`packages/plugin/netbox_tests`, throwaway `test_*` DB; the venv's installed copy of the plugin can be stale, so put the repo sources first on `PYTHONPATH`; see the module docstring)
-- `sudo scripts/install-netbox-dev.sh`: editable-install all packages into `/opt/netbox/venv`, run the plugin's migrations, and rewrite `PLUGINS_CONFIG` from `contrib/netbox_configuration_snippet.py`. Secrets come from the git-ignored `.env` (see `.env.example`).
 - Local dev environment (outside the repo): NetBox 4.5 at `/opt/netbox` on :8000 (runserver + rqworker, run by the user; restart both after changing entry points or job code), Vaultwarden at `https://localhost:8443` (CA: `~/caddy-root.crt`), Zabbix 7.0 in Docker (UI/API `http://localhost:8081`, trapper `127.0.0.1:10051`; test host `nbc-test-router`). Commands that need `sudo` must be run by the user.
 
 Plugin config (`PLUGINS_CONFIG["netbox_compare"]`):
