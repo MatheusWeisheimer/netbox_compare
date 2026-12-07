@@ -14,7 +14,7 @@ No venv do NetBox, junto com o core:
 sudo /opt/netbox/venv/bin/pip install ./packages/core "./packages/connection-napalm[vrp]"
 ```
 
-O extra `[vrp]` instala o driver `napalm-huawei-vrp`. No Python 3.13 ou superior, instala também o `standard-telnetlib`, pois o driver usa o `telnetlib`, removido da biblioteca padrão. Para outros fabricantes, instale o driver NAPALM correspondente (os drivers nativos, como `ios`, `junos` e `eos`, já vêm com o `napalm`).
+O extra `[vrp]` instala o driver `napalm-huawei-vrp`. No Python 3.13 ou superior, instala também o `standard-telnetlib`, pois o driver usa o `telnetlib`, removido da biblioteca padrão. O extra também limita o `paramiko` a versões anteriores à 5, que removeu algoritmos de troca de chaves SSH ainda usados por alguns switches. Para outros fabricantes, instale o driver NAPALM correspondente (os drivers nativos, como `ios`, `junos` e `eos`, já vêm com o `napalm`).
 
 O servidor do NetBox precisa alcançar o IP primário dos equipamentos na porta usada pelo driver (normalmente SSH, 22).
 

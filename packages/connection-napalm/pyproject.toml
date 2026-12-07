@@ -14,6 +14,9 @@ vrp = [
     "napalm-huawei-vrp>=1.2",
     # The driver imports telnetlib, removed from the standard library in Python 3.13.
     "standard-telnetlib; python_version >= '3.13'",
+    # Paramiko 5 dropped the old SSH key exchange algorithms that VRP switches may be
+    # limited to ("no acceptable kex algorithm").
+    "paramiko<5",
 ]
 
 [project.entry-points."netbox_compare.connections"]

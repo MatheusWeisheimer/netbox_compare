@@ -35,7 +35,7 @@ sudo /opt/netbox/venv/bin/pip install \
     ./packages/notification-zabbix
 ```
 
-`core` e `plugin` são obrigatórios; dos demais, instale só os que for usar. O extra `[vrp]` instala o driver NAPALM para Huawei VRP.
+`core` e `plugin` são obrigatórios; dos demais, instale só os que for usar. O extra `[vrp]` instala o driver NAPALM para Huawei VRP e mantém o `paramiko` abaixo da versão 5, que removeu algoritmos SSH antigos ainda usados por alguns switches (sem isso, a conexão pode falhar com `no acceptable kex algorithm`).
 
 > **Python 3.13 ou superior:** o driver `napalm-huawei-vrp` usa o módulo `telnetlib`, que saiu da biblioteca padrão do Python 3.13. O extra `[vrp]` já instala o substituto (`standard-telnetlib`), sem passo adicional. Se o driver foi instalado de outra forma e aparecer `No module named 'telnetlib'`, rode `sudo /opt/netbox/venv/bin/pip install standard-telnetlib`.
 >
@@ -84,7 +84,7 @@ for line in Path("/opt/netbox-compare/.env").read_text().splitlines():
         os.environ.setdefault(key.strip(), value)
 ```
 
-Depois, altere as definições `PLUGINS` e `PLUGINS_CONFIG` que já existem no arquivo. O exemplo usa Vaultwarden, NAPALM (Huawei VRP) e Zabbix; ajuste o slug da *platform* e remova os módulos que não instalou:
+Depois, altere a definição `PLUGINS` que já existe no arquivo e defina `PLUGINS_CONFIG` (que vem comentada na instalação padrão). O exemplo usa Vaultwarden, NAPALM (Huawei VRP) e Zabbix; ajuste o slug da *platform* e remova os módulos que não instalou:
 
 ```python
 PLUGINS = ["netbox_compare"]
