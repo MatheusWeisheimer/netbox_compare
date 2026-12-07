@@ -63,7 +63,37 @@ sudo chown netbox .env
 sudo chmod 600 .env
 ```
 
-As variáveis `*_TEST_*` e `NBC_ZBX_TRAPPER` servem apenas aos testes e podem ficar vazias.
+Escreva uma variável por linha (`NOME=valor`) e coloque entre aspas simples os valores com espaços, `$`, aspas ou outros caracteres especiais.
+
+#### Variáveis usadas pelo NetBox
+
+São lidas pelo `configuration.py` do [passo 4](#4-configurar-o-netbox). Preencha as dos módulos que for usar.
+
+| Variável | Obrigatória | O que é |
+|---|---|---|
+| `NBC_VW_URL` | sim | Endereço do Vaultwarden, ex.: `https://vault.exemplo.com.br` |
+| `NBC_VW_CLIENT_ID` | sim | `client_id` da chave de API da conta do Vaultwarden (começa com `user.`). Veja onde gerar no [passo 6](#6-preparar-os-serviços-externos). |
+| `NBC_VW_CLIENT_SECRET` | sim | `client_secret` da mesma chave de API |
+| `NBC_VW_EMAIL` | sim | E-mail da conta do Vaultwarden |
+| `NBC_VW_MASTER_PASSWORD` | sim | Senha mestra da conta, necessária para descriptografar o cofre |
+| `NBC_VW_VERIFY` | não | Caminho do certificado da CA que assinou o certificado TLS do Vaultwarden, se for uma CA própria. O arquivo precisa ser legível pelo usuário do NetBox. Sem a variável, usa as CAs do sistema. |
+| `NBC_ZBX_URL` | sim | Endereço do frontend do Zabbix (ou o `.../api_jsonrpc.php` completo) |
+| `NBC_ZBX_TOKEN` | sim | Token de API do Zabbix, de um usuário com acesso aos hosts dos equipamentos |
+
+Os nomes das variáveis são os que o `configuration.py` lê: se mudar um nome no `.env`, mude também lá.
+
+#### Variáveis usadas só pelos testes
+
+Servem aos testes contra serviços reais (veja [Desenvolvimento](#desenvolvimento)). Em uma instalação, podem ficar vazias ou comentadas.
+
+| Variável | O que é |
+|---|---|
+| `NBC_VW_TEST_ITEM` | Nome de um item Login que existe no cofre |
+| `NBC_ZBX_TEST_HOST` | Nome de um host do Zabbix vinculado ao template "netbox-compare drift" |
+| `NBC_ZBX_VERIFY` | Caminho de um certificado de CA para o Zabbix. Deixe comentada para usar as CAs do sistema. |
+| `NBC_ZBX_TRAPPER` | Opcional: `host[:porta]` de um Zabbix server ou proxy, para testar também o transporte *trapper* |
+
+Nos testes, não deixe `NBC_VW_VERIFY` ou `NBC_ZBX_VERIFY` vazias: um valor vazio desativa a verificação TLS. Comente a linha.
 
 ### 4. Configurar o NetBox
 
@@ -187,6 +217,14 @@ sudo systemctl restart netbox netbox-rq
 ### Adaptador MCP (opcional)
 
 Permite que agentes consultem comparações, peçam novas comparações e executem os comandos liberados para eles. Roda separado do NetBox; a instalação e as permissões do token estão no [README do pacote](packages/mcp).
+
+O adaptador não lê o `.env` acima. Defina estas variáveis na configuração do cliente MCP:
+
+| Variável | Obrigatória | O que é |
+|---|---|---|
+| `NBC_MCP_NETBOX_URL` | sim | Endereço do NetBox, ex.: `https://netbox.exemplo.com.br` |
+| `NBC_MCP_NETBOX_TOKEN` | sim | Token de API do NetBox, de um usuário dedicado ao agente |
+| `NBC_MCP_VERIFY` | não | Caminho de um certificado de CA, ou `false` para desativar a verificação TLS. Vazia, usa as CAs do sistema. |
 
 ## Uso
 
