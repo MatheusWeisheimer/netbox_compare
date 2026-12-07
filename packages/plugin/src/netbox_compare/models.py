@@ -573,3 +573,18 @@ class CommandRun(JobsMixin, NetBoxModel):
     @property
     def is_final(self):
         return self.status in CommandRunStatusChoices.FINAL
+
+
+class ModulePriority(models.Model):
+    """The order of one module type as set on the modules page. It overrides the order in the
+    configuration file; modules not listed here go last."""
+
+    kind = models.CharField(max_length=20, unique=True)  # plugin setting, e.g. "connections"
+    names = models.JSONField(default=list)
+
+    class Meta:
+        verbose_name = _("module priority")
+        verbose_name_plural = _("module priorities")
+
+    def __str__(self):
+        return self.kind

@@ -87,6 +87,11 @@ class NotificationModule(ABC):
     def __init__(self, config: Mapping[str, Any]) -> None:
         self.config = config
 
+    def public_settings(self) -> Mapping[str, str]:
+        """Settings that are safe to show in the UI, as {label: value}. Nothing by default.
+        Never include secrets."""
+        return {}
+
     @abstractmethod
     def notify(self, report: RunReport) -> str:
         """Deliver ``report``. Return a short human-readable summary of what was delivered

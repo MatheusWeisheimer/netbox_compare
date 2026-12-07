@@ -72,5 +72,7 @@ urlpatterns = [
         "command-runs/<int:pk>/",
         include(get_model_urls("netbox_compare", "commandrun")),
     ),
+    path("modules/", views.ModuleListView.as_view(), name="module_list"),
+    path("modules/move/", views.ModuleMoveView.as_view(), name="module_move"),
     path("devices/<int:pk>/compare/", views.DeviceCompareView.as_view(), name="device_compare"),
 ]

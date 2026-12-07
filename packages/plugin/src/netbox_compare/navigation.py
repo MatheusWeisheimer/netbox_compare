@@ -56,4 +56,9 @@ menu_items = (
         link_text=_("Command runs"),
         permissions=["netbox_compare.view_commandrun"],
     ),
+    PluginMenuItem(
+        link="plugins:netbox_compare:module_list",
+        link_text=_("Modules"),
+        staff_only=True,  # NetBox shows these to superusers only
+    ),
 )

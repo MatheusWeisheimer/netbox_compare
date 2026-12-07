@@ -50,6 +50,12 @@ class ZabbixNotifier(NotificationModule):
         else:
             raise ValueError(f"unknown transport {kind!r}; use 'api' or 'trapper'")
 
+    def public_settings(self) -> dict[str, str]:
+        kind = self.config.get("transport", "api")
+        keys = ("url",) if kind == "api" else ("server", "port")
+        shown = {k: str(self.config[k]) for k in keys if k in self.config}
+        return {"transport": kind, **shown}
+
     def notify(self, report: RunReport) -> str:
         values = report_values(report, prefix=self.prefix, hosts=self.hosts)
         if not values:

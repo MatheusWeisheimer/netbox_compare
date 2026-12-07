@@ -53,3 +53,10 @@ def test_nothing_to_send():
     n = notifier(PushResult())
     assert n.notify(report(skipped("r1"))).startswith("Nothing to send")
     n.transport.push.assert_not_called()
+
+
+def test_public_settings_hold_no_secrets():
+    api = ZabbixNotifier({"url": "http://zbx.example", "token": "secret"})
+    assert api.public_settings() == {"transport": "api", "url": "http://zbx.example"}
+    trapper = ZabbixNotifier({"transport": "trapper", "server": "zbx.example"})
+    assert trapper.public_settings() == {"transport": "trapper", "server": "zbx.example"}

@@ -33,7 +33,7 @@ Crie um pacote que dependa de `netbox-compare-core`, implemente a classe base do
 meu_modulo = "meu_pacote.module:MeuModulo"
 ```
 
-O nome do entry point (`meu_modulo`) é o que se usa em `"module"` no `PLUGINS_CONFIG`. O construtor recebe o dicionário `config` dessa entrada.
+O nome do entry point (`meu_modulo`) é o que se usa em `"module"` no `PLUGINS_CONFIG`. O construtor recebe o dicionário `config` dessa entrada. A página de módulos do plugin mostra apenas o que o módulo devolve em `public_settings()` (nada por padrão; nunca inclua segredos).
 
 ## Testes
 

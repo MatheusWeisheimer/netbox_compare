@@ -71,6 +71,9 @@ class VaultwardenProvider(CredentialsProvider):
         self._failure: CredentialsError | None = None
         self._failed_at = 0.0
 
+    def public_settings(self) -> dict[str, str]:
+        return {key: str(self.config[key]) for key in ("url", "email")}
+
     def _load(self) -> dict[str, list[LoginItem]]:
         token = self.client.login()
         access_token = _get(token, "access_token")

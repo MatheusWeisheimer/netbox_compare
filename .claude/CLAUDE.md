@@ -13,9 +13,10 @@ Implemented:
 - Scheduled jobs (`ComparisonSchedule`: devices plus device tags, policy, first run, repeats none/daily/weekly/monthly in NetBox's time zone). The queue holds one one-off `ScheduledComparisonJob` per schedule at its next run; each run queues the next (`jobs.sync_schedule`). Each run creates a scheduled job result (`ComparisonRun`), which queues one per-device comparison for each selected device it can compare and lists the others as skipped (no connection module, no credentials). The result page is the report, organized by device. "Run now" starts a run right away.
 - Notifications: a schedule links configured notification modules (`ComparisonSchedule.notifications`). A run is finalized once all its comparisons are final (the last `CompareDeviceJob` calls `jobs.finalize_run`), or 60 minutes after it starts (`jobs.NOTIFICATION_DEADLINE`; `FinalizeRunJob`, which marks unfinished comparisons failed). Finalizing queues `NotifyRunJob`, which sends a `RunReport` to each module and records a `NotificationDelivery` per module, shown on the run page (with "Resend"). The Zabbix module is tested end to end against Zabbix 7.0.
 - Command templates (the spec's "open commands"): `CommandTemplate` (command text with `{param}` placeholders, declared parameters, optional platforms, `mcp_enabled`), validated and rendered in `commands.py` (values must match choices/pattern; default allows only letters, digits and `_ . : / @ -`). Running one (UI form, or `POST /api/plugins/compare/command-runs/queue/`) first writes a `CommandRun` (the audit record: rendered command, device, user, output; no edit/delete in UI or API), then queues `RunCommandJob`, which sends the stored text through the connection module's `execute`. Modules do not declare their own tools yet (planned).
+- Modules page (`/plugins/compare/modules/`, superusers only): installed modules, status, each module's `public_settings()` and declared platforms. Priority of connection and credentials modules can be changed there (`ModulePriority`); it overrides the config file order.
 - MCP adapter (`packages/mcp`): stdio server over the plugin's REST API. Exposes comparison/run/policy queries, `request_comparison` (`POST /api/plugins/compare/comparisons/queue/`, needs `add_comparison`) and command templates with `mcp_enabled`. The token's `view commandtemplate` permission is constrained to `{"mcp_enabled": true}`, so the API itself refuses other commands. No code for fixes or for creating/editing commands.
 
-Not implemented yet: device writes (no write method in the connection contract), connection-module-declared tools, the modules page.
+Not implemented yet: device writes (no write method in the connection contract), connection-module-declared tools.
 
 Statements marked **(spec)** come from the project's design text (section 5, "Definições do projeto", in Portuguese) and are requirements.
 
@@ -40,7 +41,7 @@ Commands:
 - Local dev environment (outside the repo): NetBox 4.5 at `/opt/netbox` on :8000 (runserver + rqworker, run by the user; restart both after changing entry points or job code), Vaultwarden at `https://localhost:8443` (CA: `~/caddy-root.crt`), Zabbix 7.0 in Docker (UI/API `http://localhost:8081`, trapper `127.0.0.1:10051`; test host `nbc-test-router`). Commands that need `sudo` must be run by the user.
 
 Plugin config (`PLUGINS_CONFIG["netbox_compare"]`):
-- `credentials`, `connections`: ordered lists of `{"module": <entry point name>, "config": {...}}`. The first credentials module that resolves the device wins; a device uses the first connection module that declares its platform slug.
+- `credentials`, `connections`: ordered lists of `{"module": <entry point name>, "config": {...}}`. The first credentials module that resolves the device wins; a device uses the first connection module that declares its platform slug. The modules page can override this order.
 - `notifications`: list of `{"module", "config"}`; schedules pick from these by module name.
 
 The OS version (no native NetBox field) is documented in a Device custom field named `os_version` (`documented.OS_VERSION_CUSTOM_FIELD`); without it the field is not comparable.

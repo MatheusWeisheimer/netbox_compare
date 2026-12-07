@@ -120,3 +120,15 @@ def test_failure_backoff():
     client.fail = None
     clock.t = 31
     assert provider.resolve(dev()) is not None
+
+
+def test_public_settings_hold_no_secrets():
+    config = {
+        "url": "https://vault.example",
+        "email": "bot@example.com",
+        "client_id": "id",
+        "client_secret": "secret-1",
+        "master_password": "secret-2",
+    }
+    shown = VaultwardenProvider(config, client=object()).public_settings()
+    assert shown == {"url": "https://vault.example", "email": "bot@example.com"}

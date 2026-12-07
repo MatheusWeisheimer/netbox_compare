@@ -1,0 +1,92 @@
+{% extends 'base/layout.html' %}
+{% load i18n %}
+
+{% block title %}{% trans "Modules" %}{% endblock %}
+
+{% block content %}
+<p class="text-muted">
+  {% trans "Settings come from the NetBox configuration file. Only the priority can be changed here." %}
+</p>
+{% for section in sections %}
+<div class="card mb-3">
+  <h2 class="card-header">{{ section.title }}</h2>
+  {% if section.ordered %}
+  <div class="card-body text-muted small">
+    {% if section.setting == "connections" %}
+      {% trans "Order matters: when several modules declare the same platform, only the one highest in this list is used for it." %}
+    {% else %}
+      {% trans "Order matters: modules are tried from the top, and the first one that has credentials for a device is used." %}
+    {% endif %}
+  </div>
+  {% endif %}
+  <div class="table-responsive">
+    <table class="table table-hover">
+      <thead>
+        <tr>
+          <th>{% trans "Module" %}</th>
+          <th>{% trans "Status" %}</th>
+          <th>{% trans "Settings" %}</th>
+          {% if section.setting == "connections" %}<th>{% trans "Platforms" %}</th>{% endif %}
+          {% if section.ordered %}<th class="text-end">{% trans "Priority" %}</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in section.rows %}
+        <tr>
+          <td>{{ row.name }}<div class="text-muted small">{{ row.package }}</div></td>
+          <td>
+            {% if not row.configured %}
+              <span class="badge text-bg-secondary">{% trans "Not configured" %}</span>
+            {% elif not row.loaded %}
+              <span class="badge text-bg-danger">{% trans "Failed" %}</span>
+            {% else %}
+              <span class="badge text-bg-success">{% trans "Loaded" %}</span>
+            {% endif %}
+            {% if row.error %}<div class="text-danger small">{{ row.error }}</div>{% endif %}
+          </td>
+          <td>
+            {% for key, value in row.settings.items %}
+              <div><span class="text-muted">{{ key }}:</span> {{ value }}</div>
+            {% empty %}
+              <span class="text-muted">&mdash;</span>
+            {% endfor %}
+          </td>
+          {% if section.setting == "connections" %}
+          <td>
+            {% for platform in row.platforms %}
+              <div class="mb-1">
+                <code>{{ platform.slug }}</code>
+                <div class="text-muted small">
+                  <span title="{{ platform.readable|join:', ' }}">{% trans "Reads" %}: {{ platform.readable|length }} {% trans "fields" %}</span>
+                  &middot; {% trans "Writes" %}: {{ platform.writable|join:", "|default:_("none") }}
+                  &middot; {% trans "Commands" %}: {% if platform.exec_commands %}{% trans "yes" %}{% else %}{% trans "no" %}{% endif %}
+                </div>
+              </div>
+            {% empty %}
+              <span class="text-muted">&mdash;</span>
+            {% endfor %}
+          </td>
+          {% endif %}
+          {% if section.ordered %}
+          <td class="text-end text-nowrap">
+            {% if row.configured %}
+              <form method="post" action="{% url 'plugins:netbox_compare:module_move' %}">
+                {% csrf_token %}
+                <input type="hidden" name="kind" value="{{ section.setting }}">
+                <input type="hidden" name="name" value="{{ row.name }}">
+                <button class="btn btn-sm btn-outline-secondary" name="direction" value="up" title="{% trans 'Move up' %}"{% if row.first %} disabled{% endif %}><i class="mdi mdi-arrow-up"></i></button>
+                <button class="btn btn-sm btn-outline-secondary" name="direction" value="down" title="{% trans 'Move down' %}"{% if row.last %} disabled{% endif %}><i class="mdi mdi-arrow-down"></i></button>
+              </form>
+            {% endif %}
+          </td>
+          {% endif %}
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-muted">{% trans "No modules installed." %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endfor %}
+{% endblock %}

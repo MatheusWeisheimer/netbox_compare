@@ -2,7 +2,7 @@ from collections import Counter
 
 from dcim.models import Device
 from django.contrib import messages
-from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
@@ -19,7 +19,7 @@ from netbox.object_actions import (
 from netbox.views import generic
 from utilities.views import ViewTab, register_model_view
 
-from netbox_compare import filtersets, forms, tables
+from netbox_compare import filtersets, forms, overview, tables
 from netbox_compare.choices import (
     ComparisonStatusChoices,
     DeliveryStatusChoices,
@@ -39,7 +39,7 @@ from netbox_compare.models import (
     run_status,
     with_run_counts,
 )
-from netbox_compare.modules import connection_for_platform
+from netbox_compare.modules import PRIORITIZED, connection_for_platform, move_module
 from netbox_compare.policy import default_policy
 from netbox_compare.runner import CommandRunError
 from netbox_compare_core import FIELDS
@@ -669,3 +669,29 @@ class CommandRunListView(generic.ObjectListView):
 class CommandRunView(generic.ObjectView):
     queryset = CommandRun.objects.select_related("template", "device", "requested_by", "job")
     actions = ()
+
+
+#
+# Modules
+#
+
+
+class SuperuserMixin(UserPassesTestMixin):
+    def test_func(self):
+        return self.request.user.is_superuser
+
+
+class ModuleListView(SuperuserMixin, View):
+    def get(self, request):
+        return render(request, "netbox_compare/modules.html", {"sections": overview.sections()})
+
+
+class ModuleMoveView(SuperuserMixin, View):
+    def post(self, request):
+        setting = request.POST.get("kind")
+        direction = request.POST.get("direction")
+        if setting in PRIORITIZED and direction in ("up", "down"):
+            move_module(setting, request.POST.get("name", ""), up=direction == "up")
+        else:
+            messages.error(request, _("Invalid priority change."))
+        return redirect("plugins:netbox_compare:module_list")
