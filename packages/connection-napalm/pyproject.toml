@@ -10,7 +10,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-vrp = ["napalm-huawei-vrp>=1.2"]
+vrp = [
+    "napalm-huawei-vrp>=1.2",
+    # The driver imports telnetlib, removed from the standard library in Python 3.13.
+    "standard-telnetlib; python_version >= '3.13'",
+]
 
 [project.entry-points."netbox_compare.connections"]
 napalm = "netbox_compare_napalm.module:NapalmModule"
